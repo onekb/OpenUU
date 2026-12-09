@@ -299,6 +299,15 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 
 ---
 
+## 代码签名政策（Code signing policy）
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/)（免费代码签名由 SignPath.io 提供，证书由 SignPath Foundation 签发）。
+
+- **代码签名政策与团队角色**：详见 [`CODE_SIGNING_POLICY.md`](./CODE_SIGNING_POLICY.md)。
+- **隐私政策**：除非用户或安装/操作者明确请求，本程序不会向任何其他网络系统传输任何信息。详见 [`PRIVACY.md`](./PRIVACY.md)。
+
+---
+
 ## 反馈与开源协议
 
 如果 OpenUU 对你有用，欢迎在 GitHub 点个 Star。问题反馈、新平台需求（比如 Linux）和技术建议，请提交 [Issue](https://github.com/onekb/OpenUU/issues)。出于安全与供应链审计考虑，本仓库不接受外部 Pull Request（详见 [#5](https://github.com/onekb/OpenUU/issues/5)）。

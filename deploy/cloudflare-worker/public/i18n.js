@@ -365,6 +365,7 @@
       "footer.gh": "开源主页 (GitHub)",
       "footer.releases": "历史版本下载",
       "footer.issues": "意见反馈",
+      "footer.privacy": "隐私政策",
       "footer.health": "正在检测服务状态",
       "footer.health_ok": "服务正常",
       "footer.health_ok_title": "连接服务在线 · 响应 {ms} ms",
@@ -701,6 +702,7 @@
       "footer.gh": "開源主頁 (GitHub)",
       "footer.releases": "歷史版本下載",
       "footer.issues": "意見回饋",
+      "footer.privacy": "隱私權政策",
       "footer.health": "正在檢測服務狀態",
       "footer.health_ok": "服務正常",
       "footer.health_ok_title": "連線服務在線 · 回應 {ms} ms",
@@ -1037,6 +1039,7 @@
       "footer.gh": "GitHub Repository",
       "footer.releases": "All Releases",
       "footer.issues": "Feedback",
+      "footer.privacy": "Privacy Policy",
       "footer.health": "Checking service status",
       "footer.health_ok": "Service online",
       "footer.health_ok_title": "Signaling service online · {ms} ms response",
@@ -1054,7 +1057,7 @@ Requirements:
     }
   };
 
-  const I18N_ASSET_VER = "20261207-3";
+  const I18N_ASSET_VER = "20261209-1";
   let currentLang = detectInitialLang();
   const pendingLoads = {};
 

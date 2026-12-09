@@ -299,6 +299,15 @@ Special thanks to **Snug**. OpenUU's mobile interaction design, including adapti
 
 ---
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- **Code signing policy & team roles**: See [`CODE_SIGNING_POLICY.md`](./CODE_SIGNING_POLICY.md).
+- **Privacy policy**: This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [`PRIVACY.md`](./PRIVACY.md).
+
+---
+
 ## Feedback and License
 
 If OpenUU is useful to you, a Star on GitHub helps. Bug reports, platform requests (Linux, for example) and technical proposals are welcome in [Issues](https://github.com/onekb/OpenUU/issues). For security and supply-chain audit reasons, external pull requests aren't accepted (see [#5](https://github.com/onekb/OpenUU/issues/5)).
