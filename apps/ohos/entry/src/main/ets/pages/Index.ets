@@ -36,7 +36,7 @@ import {
 } from '../model/Models';
 import { SessionStore } from '../service/SessionStore';
 
-const HARMONY_APP_VERSION: string = '0.12.5';
+const HARMONY_APP_VERSION: string = '0.12.7';
 
 // macOS / HarmonyOS NEXT refined neutral light palette
 const C_CANVAS: string = '#F5F6F8';
@@ -237,7 +237,7 @@ struct Index {
   @State private autoOpenDesktopAfterConnect: boolean = false;
 
   // Reactive mirrors from SessionStore (guarantees fine-grained ArkUI re-render on every update)
-  @State private coreVersion: string = '0.12.1';
+  @State private coreVersion: string = '0.12.7';
   @State private localDeviceName: string = 'OpenUU-HarmonyPC';
   @State private localDeviceCode: string = '';
   @State private isPcMode: boolean = false;
@@ -245,7 +245,7 @@ struct Index {
   @State private connecting: boolean = false;
   @State private connected: boolean = false;
   @State private activeTarget: string = '';
-  @State private statusText: string = '就绪';
+  @State private statusText: string = '';
   @State private linkMode: string = '';
   @State private linkTransport: string = '';
   @State private rttMs: number = 0;
@@ -436,8 +436,8 @@ struct Index {
       this.startConnect(false);
       return;
     }
-    store.statusText = '请继续输入访问密码';
-    store.toast('请继续输入访问密码');
+    store.statusText = this.t('status.continue_pin');
+    store.toast(store.statusText);
     store.bumpRevision();
     try {
       this.getUIContext().getFocusController().requestFocus('connect_pin_input');
@@ -461,8 +461,8 @@ struct Index {
       }
     }
     if (isDeviceCodeLike(cleanTarget) && !isNineDigitDeviceCode(cleanTarget) && !store.isTrustedTarget(cleanTarget)) {
-      store.statusText = '请输入完整的 9 位设备码';
-      store.toast('请输入完整的 9 位设备码');
+      store.statusText = this.t('status.enter_9digit');
+      store.toast(store.statusText);
       store.bumpRevision();
       try {
         this.getUIContext().getFocusController().requestFocus('connect_target_input');
@@ -472,8 +472,8 @@ struct Index {
       return;
     }
     if (isNineDigitDeviceCode(cleanTarget) && cleanPin.length === 0 && !store.isTrustedTarget(cleanTarget)) {
-      store.statusText = '请输入访问密码 / PIN';
-      store.toast('请输入访问密码 / PIN');
+      store.statusText = this.t('status.enter_pin');
+      store.toast(store.statusText);
       store.bumpRevision();
       try {
         this.getUIContext().getFocusController().requestFocus('connect_pin_input');
@@ -517,11 +517,11 @@ struct Index {
   }
 
   private tabSubtitle(idx: number): string {
-    if (idx === 0) return '跨端无感窗口流控 · 支持独立鸿蒙窗口、动态应用图标与文件拖拽';
-    if (idx === 1) return '管理常用远端主机，实时探测局域网与广域网在线状态';
-    if (idx === 2) return '5 层链路竞速诊断：P2P 直连、IPv6、NAT 类型、延迟与丢包分析';
-    if (idx === 3) return '配置 Tailscale 组网、协调 / 中继服务器、可信设备白名单与运行诊断日志';
-    return '界面语言、视频画质、硬件解码、音频协同与关于信息';
+    if (idx === 0) return this.t('tab.sub.0');
+    if (idx === 1) return this.t('tab.sub.1');
+    if (idx === 2) return this.t('tab.sub.2');
+    if (idx === 3) return this.t('tab.sub.3');
+    return this.t('tab.sub.4');
   }
 
   private navTint(idx: number): string {
@@ -544,7 +544,7 @@ struct Index {
 
   private segLabels(kind: string): Array<string> {
     if (kind === 'apps') return [this.t('apps.running'), this.t('apps.installed')];
-    if (kind === 'layout') return ['自动适配', '桌面多窗口', '移动自适应'];
+    if (kind === 'layout') return [this.t('layout.auto'), this.t('layout.desktop'), this.t('layout.mobile')];
     return QUALITY_MODES.map((mode: number) => this.t(qualityKey(mode)));
   }
 
@@ -616,9 +616,9 @@ struct Index {
   }
 
   private touchModeLabel(): string {
-    if (this.prefTouchMode === 'scroll') return '滚动';
-    if (this.prefTouchMode === 'trackpad') return '触控板';
-    return '直触';
+    if (this.prefTouchMode === 'scroll') return this.t('touch.scroll');
+    if (this.prefTouchMode === 'trackpad') return this.t('touch.trackpad');
+    return this.t('touch.direct');
   }
 
   private filteredApps(): Array<RemoteAppSummary> {
@@ -863,19 +863,19 @@ struct Index {
         Row() {
           this.CardTitle({
             icon: $r('sys.symbol.display'),
-            title: '本机控制端',
+            title: this.t('local.title'),
             subtitle: this.localDeviceName,
             tone: 'blue'
           })
         }
         .layoutWeight(1)
 
-        this.StatusPill({ label: '控制端就绪', tone: 'green', mono: false })
+        this.StatusPill({ label: this.t('local.ready'), tone: 'green', mono: false })
       }
       .width('100%')
 
       Column({ space: 6 }) {
-        Text('本机标识码')
+        Text(this.t('local.code_label'))
           .fieldLabel()
 
         Row({ space: 10 }) {
@@ -892,7 +892,7 @@ struct Index {
               SymbolGlyph($r('sys.symbol.doc_text_on_doc_text'))
                 .fontSize(13)
                 .fontColor([C_TEXT_PRI])
-              Text('复制')
+              Text(this.t('local.copy'))
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(C_TEXT_PRI)
@@ -900,7 +900,7 @@ struct Index {
           }
           .btnSecondary(30)
           .onClick(() => {
-            SessionStore.getInstance().copyTextToLocalClipboard(this.localDeviceCode, '已复制本机标识码');
+            SessionStore.getInstance().copyTextToLocalClipboard(this.localDeviceCode, this.t('local.copied_code'));
           })
         }
         .width('100%')
@@ -913,12 +913,12 @@ struct Index {
       .border({ width: 0.8, color: C_BORDER })
 
       Row({ space: 8 }) {
-        this.StatusPill({ label: '硬件解码 H.264 / HEVC', tone: 'blue', mono: false })
-        this.StatusPill({ label: '独立窗口', tone: 'violet', mono: false })
+        this.StatusPill({ label: this.t('local.hw_decode'), tone: 'blue', mono: false })
+        this.StatusPill({ label: this.t('local.indep_win'), tone: 'violet', mono: false })
       }
       .width('100%')
 
-      Text('鸿蒙 PC 原生控制端支持将每个远端应用拆分为独立无边框窗口、在任务栏显示独立应用图标，并支持从文件管理器直接拖拽文件发送。')
+      Text(this.t('local.desc'))
         .fontSize(12)
         .fontColor(C_TEXT_SEC)
         .lineHeight(18)
@@ -943,7 +943,7 @@ struct Index {
 
         if (this.connected) {
           this.StatusPill({
-            label: `${this.linkTransport === 'tailscale_system' ? 'Tailscale' : formatLinkModeLabel(this.linkMode.length > 0 ? this.linkMode : 'quic', this.linkTransport)} · ${this.rttMs}ms`,
+            label: `${this.linkTransport === 'tailscale_system' ? 'Tailscale' : formatLinkModeLabel(this.linkMode.length > 0 ? this.linkMode : 'quic', this.linkTransport, this.prefLang)} · ${this.rttMs}ms`,
             tone: 'green',
             mono: false
           })
@@ -953,10 +953,10 @@ struct Index {
 
       // Target device code / IP / ticket input (keep raw typed input so PC physical keyboard & Ctrl+V never jump caret)
       Column({ space: 6 }) {
-        Text('目标设备码 / IP 地址 / 连接串')
+        Text(this.t('conn.target_label'))
           .fieldLabel()
 
-        TextInput({ placeholder: '例如 601 550 599 或 192.168.1.8:39481', text: this.targetInput })
+        TextInput({ placeholder: this.t('conn.target_example'), text: this.targetInput })
           .id('connect_target_input')
           .macField(40)
           .fontSize(15)
@@ -973,7 +973,7 @@ struct Index {
 
       // Password / PIN input with reveal toggle (defaults to revealed Normal mode for PC paste & visual confirmation)
       Column({ space: 6 }) {
-        Text('访问密码 / 临时 PIN（受信任设备可留空）')
+        Text(this.t('conn.pin_label'))
           .fieldLabel()
 
         Row({ space: 8 }) {
@@ -1018,7 +1018,7 @@ struct Index {
       // Action buttons (matches macOS dual button bar)
       if (!this.connected) {
         Row({ space: 10 }) {
-          Button(this.connecting ? this.t('conn.btn_connecting') : '连接并选应用')
+          Button(this.connecting ? this.t('conn.btn_connecting') : this.t('conn.connect_apps'))
             .btnPrimary(40)
             .layoutWeight(1)
             .fontSize(13.5)
@@ -1029,7 +1029,7 @@ struct Index {
             })
 
           if (!isCompact) {
-            Button('直开远程桌面')
+            Button(this.t('conn.open_desktop_direct'))
               .btnSecondary(40)
               .fontSize(13)
               .padding({ left: 16, right: 16 })
@@ -1042,7 +1042,7 @@ struct Index {
         .width('100%')
       } else {
         Row({ space: 10 }) {
-          Button(isCompact ? '进入自适应工作台' : '打开远程桌面')
+          Button(isCompact ? this.t('conn.enter_workbench') : this.t('conn.open_desktop'))
             .btnPrimary(40)
             .layoutWeight(1)
             .fontSize(13.5)
@@ -1074,7 +1074,7 @@ struct Index {
             .layoutWeight(1)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Button('取消')
+          Button(this.t('conn.cancel'))
             .btnDanger(26)
             .fontSize(11.5)
             .borderRadius(7)
@@ -1089,7 +1089,7 @@ struct Index {
         .borderRadius(10)
         .border({ width: 0.8, color: toneBorder('blue') })
       } else {
-        Text('连接成功后将自动保存设备到「设备列表」，下次点击即可一键重连。')
+        Text(this.t('conn.auto_save_hint'))
           .fontSize(11.5)
           .fontColor(C_TEXT_MUTED)
           .lineHeight(16)
@@ -1173,11 +1173,11 @@ struct Index {
           SymbolGlyph($r('sys.symbol.arrow_counterclockwise_clock'))
             .fontSize(13)
             .fontColor([C_TEXT_SEC])
-          Text('常用与最近连接设备')
+          Text(this.t('recent.title'))
             .sectionLabel()
           Blank()
           Row({ space: 2 }) {
-            Text(`全部 ${this.savedDevices.length} 台`)
+            Text(this.t('recent.all_count').replace('{n}', `${this.savedDevices.length}`))
               .fontSize(12)
               .fontWeight(FontWeight.Medium)
               .fontColor(C_ACCENT)
@@ -1215,7 +1215,7 @@ struct Index {
                 .alignItems(HorizontalAlign.Start)
 
                 Row({ space: 6 }) {
-                  Button('连接')
+                  Button(this.t('recent.connect'))
                     .btnPrimary(28)
                     .fontSize(12)
                     .borderRadius(8)
@@ -1226,7 +1226,7 @@ struct Index {
                       this.startConnect(false);
                     })
 
-                  Button('桌面')
+                  Button(this.t('recent.desktop'))
                     .btnSecondary(28)
                     .fontSize(12)
                     .borderRadius(8)
@@ -1264,7 +1264,7 @@ struct Index {
           this.CardTitle({
             icon: $r('sys.symbol.square_grid_2x2'),
             title: `${this.t('apps.title')} · ${this.filteredApps().length}`,
-            subtitle: `已连接到 ${formatDeviceCodeDisplay(this.activeTarget)}${this.peerOs.length > 0 ? ' · ' + this.peerOs : ''}`,
+            subtitle: `${this.t('apps.connected_to').replace('{target}', formatDeviceCodeDisplay(this.activeTarget))}${this.peerOs.length > 0 ? ' · ' + this.peerOs : ''}`,
             tone: 'blue'
           })
         }
@@ -1324,7 +1324,7 @@ struct Index {
       if (this.filteredApps().length === 0) {
         Row({ space: 10 }) {
           LoadingProgress().width(16).height(16).color(C_TEXT_MUTED)
-          Text('正在获取远端应用列表，或点击「打开远程桌面」立即开始控制…')
+          Text(this.t('apps.loading_hint'))
             .fontSize(12.5)
             .fontColor(C_TEXT_MUTED)
         }
@@ -1361,7 +1361,7 @@ struct Index {
                       .fontWeight(FontWeight.Medium)
                       .fontColor(C_TEXT_PRI)
                     if (app.window_count > 0) {
-                      Text(`${app.window_count} 窗口`)
+                      Text(this.t('apps.win_count').replace('{n}', `${app.window_count}`))
                         .fontSize(10.5)
                         .fontWeight(FontWeight.Medium)
                         .fontColor(toneFg('blue'))
@@ -1382,7 +1382,7 @@ struct Index {
                 .alignItems(HorizontalAlign.Start)
                 .layoutWeight(1)
 
-                Button('打开窗口')
+                Button(this.t('apps.open_win'))
                   .btnTinted(30)
                   .fontSize(12)
                   .onClick(() => {
@@ -1412,8 +1412,8 @@ struct Index {
         Row() {
           this.CardTitle({
             icon: $r('sys.symbol.list_bullet'),
-            title: `已保存主机 (${this.savedDevices.length})`,
-            subtitle: this.savedDevices.length > 0 ? `${this.onlineDeviceCount()} 台在线` : '',
+            title: this.t('dev.saved_hosts').replace('{n}', `${this.savedDevices.length}`),
+            subtitle: this.savedDevices.length > 0 ? this.t('dev.online_count').replace('{n}', `${this.onlineDeviceCount()}`) : '',
             tone: 'blue'
           })
         }
@@ -1451,7 +1451,7 @@ struct Index {
           .backgroundColor(C_SUBTLE_BG)
           .border({ width: 0.8, color: C_BORDER })
 
-          Text('暂无已保存设备')
+          Text(this.t('dev.empty_title'))
             .fontSize(14)
             .fontWeight(600)
             .fontColor(C_TEXT_PRI)
@@ -1507,7 +1507,11 @@ struct Index {
                       this.OsBadge(dev.os)
                     }
                     if (dev.online && dev.via.length > 0) {
-                      this.StatusPill({ label: `在线 · ${formatLinkModeLabel(dev.via)}`, tone: 'green', mono: false })
+                      this.StatusPill({
+                        label: this.t('dev.online_via').replace('{via}', formatLinkModeLabel(dev.via, '', this.prefLang)),
+                        tone: 'green',
+                        mono: false
+                      })
                     }
                   }
                   Text(formatDeviceCodeDisplay(dev.target))
@@ -1531,7 +1535,7 @@ struct Index {
                       this.startConnect(false);
                     })
 
-                  Button('直开桌面')
+                  Button(this.t('dev.open_desktop'))
                     .btnSecondary(30)
                     .fontSize(12)
                     .borderRadius(8)
@@ -1597,15 +1601,15 @@ struct Index {
       Column({ space: 14 }) {
         this.CardTitle({
           icon: $r('sys.symbol.waveform'),
-          title: '目标设备连通性与 5 层链路竞速测试',
-          subtitle: 'P2P 直连 · IPv6 · NAT 穿透 · 中继回退',
+          title: this.t('diag.card_title'),
+          subtitle: this.t('diag.card_sub'),
           tone: 'violet'
         })
 
         // Saved devices quick-pick strip (bidirectional sync with Device List)
         if (this.savedDevices.length > 0) {
           Column({ space: 8 }) {
-            Text('从设备列表快速选择检测目标')
+            Text(this.t('diag.quick_pick'))
               .fieldLabel()
               .width('100%')
 
@@ -1659,8 +1663,8 @@ struct Index {
 
         Row({ space: 10 }) {
           Column({ space: 6 }) {
-            Text('目标设备').fieldLabel()
-            TextInput({ placeholder: '输入 9 位设备码或 IP:端口', text: this.diagTargetInput })
+            Text(this.t('diag.target_label')).fieldLabel()
+            TextInput({ placeholder: this.t('diag.target_ph'), text: this.diagTargetInput })
               .id('diag_target_input')
               .macField(40)
               .fontSize(14.5)
@@ -1680,7 +1684,7 @@ struct Index {
                   !store.isTrustedTarget(cleanTgt) &&
                   store.findSavedPinForTarget(cleanTgt).length === 0
                 ) {
-                  store.toast('请继续输入访问密码');
+                  store.toast(this.t('status.continue_pin'));
                   try {
                     this.getUIContext().getFocusController().requestFocus('diag_pin_input');
                   } catch (_) {
@@ -1695,7 +1699,7 @@ struct Index {
           .layoutWeight(2)
 
           Column({ space: 6 }) {
-            Text('访问密码').fieldLabel()
+            Text(this.t('diag.pin_label')).fieldLabel()
             TextInput({ placeholder: this.t('conn.pin_ph'), text: this.diagPinInput })
               .id('diag_pin_input')
               .macField(40)
@@ -1716,7 +1720,7 @@ struct Index {
         .width('100%')
 
         Row({ space: 10 }) {
-          Button(this.diagRunning ? '正在检测...' : this.t('diag.run_target'))
+          Button(this.diagRunning ? this.t('diag.running') : this.t('diag.run_target'))
             .btnPrimary(36)
             .padding({ left: 18, right: 18 })
             .backgroundColor(this.diagRunning ? C_ACCENT_PRESSED_BG : C_ACCENT)
@@ -1757,7 +1761,7 @@ struct Index {
       if (this.diagRunning) {
         Row({ space: 10 }) {
           LoadingProgress().width(18).height(18).color(C_ACCENT)
-          Text(this.diagProgress.length > 0 ? this.diagProgress : '正在检测链路...')
+          Text(this.diagProgress.length > 0 ? this.diagProgress : this.t('diag.running_banner'))
             .fontSize(13)
             .fontColor(toneFg('blue'))
             .layoutWeight(1)
@@ -1791,7 +1795,7 @@ struct Index {
             .border({ width: 0.8, color: toneBorder(this.diagOk ? 'green' : 'amber') })
 
             Column({ space: 2 }) {
-              Text(this.diagOk ? '链路状态良好' : '链路需要关注')
+              Text(this.diagOk ? this.t('diag.good') : this.t('diag.warn'))
                 .fontSize(11.5)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(toneFg(this.diagOk ? 'green' : 'amber'))
@@ -1809,25 +1813,25 @@ struct Index {
             Row({ space: 10 }) {
               this.MetricCard({
                 icon: $r('sys.symbol.paperplane'),
-                label: '最佳传输路径',
-                value: formatLinkModeLabel(this.diagBestLayer),
+                label: this.t('diag.best_path'),
+                value: formatLinkModeLabel(this.diagBestLayer, '', this.prefLang),
                 tone: 'blue'
               })
               this.MetricCard({
                 icon: $r('sys.symbol.waveform'),
-                label: '平均延迟 RTT',
+                label: this.t('diag.avg_rtt'),
                 value: `${Math.round(this.diagRttMs)} ms`,
                 tone: this.diagRttMs < 80 ? 'green' : 'amber'
               })
               this.MetricCard({
                 icon: $r('sys.symbol.waveform_1'),
-                label: '网络抖动',
+                label: this.t('diag.jitter'),
                 value: `${Math.round(this.diagJitterMs)} ms`,
                 tone: 'neutral'
               })
               this.MetricCard({
                 icon: $r('sys.symbol.exclamationmark_triangle'),
-                label: '丢包率',
+                label: this.t('diag.loss'),
                 value: `${this.diagLossPct}%`,
                 tone: this.diagLossPct > 1 ? 'red' : 'green'
               })
@@ -1838,13 +1842,13 @@ struct Index {
               Row({ space: 10 }) {
                 this.MetricCard({
                   icon: $r('sys.symbol.paperplane'),
-                  label: '最佳传输路径',
-                  value: formatLinkModeLabel(this.diagBestLayer),
+                  label: this.t('diag.best_path'),
+                  value: formatLinkModeLabel(this.diagBestLayer, '', this.prefLang),
                   tone: 'blue'
                 })
                 this.MetricCard({
                   icon: $r('sys.symbol.waveform'),
-                  label: '平均延迟 RTT',
+                  label: this.t('diag.avg_rtt'),
                   value: `${Math.round(this.diagRttMs)} ms`,
                   tone: this.diagRttMs < 80 ? 'green' : 'amber'
                 })
@@ -1853,13 +1857,13 @@ struct Index {
               Row({ space: 10 }) {
                 this.MetricCard({
                   icon: $r('sys.symbol.waveform_1'),
-                  label: '网络抖动',
+                  label: this.t('diag.jitter'),
                   value: `${Math.round(this.diagJitterMs)} ms`,
                   tone: 'neutral'
                 })
                 this.MetricCard({
                   icon: $r('sys.symbol.exclamationmark_triangle'),
-                  label: '丢包率',
+                  label: this.t('diag.loss'),
                   value: `${this.diagLossPct}%`,
                   tone: this.diagLossPct > 1 ? 'red' : 'green'
                 })
@@ -1872,11 +1876,11 @@ struct Index {
           // Local / remote network environment
           Column() {
             Row() {
-              Text('本机环境')
+              Text(this.t('diag.local_env'))
                 .fontSize(12.5)
                 .fontColor(C_TEXT_SEC)
                 .layoutWeight(1)
-              Text(`${formatNatTypeLabel(this.diagLocalNat)} · IPv6 ${this.diagLocalIpv6 ? '支持' : '无'}`)
+              Text(`${formatNatTypeLabel(this.diagLocalNat, this.prefLang)} · IPv6 ${this.diagLocalIpv6 ? this.t('diag.ipv6_yes') : this.t('diag.ipv6_no')}`)
                 .fontSize(12.5)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(C_TEXT_PRI)
@@ -1887,11 +1891,11 @@ struct Index {
             Divider().strokeWidth(0.8).color(C_BORDER)
 
             Row() {
-              Text('对端环境')
+              Text(this.t('diag.remote_env'))
                 .fontSize(12.5)
                 .fontColor(C_TEXT_SEC)
                 .layoutWeight(1)
-              Text(`${formatNatTypeLabel(this.diagRemoteNat)} · IPv6 ${this.diagRemoteIpv6 ? '支持' : '无'}`)
+              Text(`${formatNatTypeLabel(this.diagRemoteNat, this.prefLang)} · IPv6 ${this.diagRemoteIpv6 ? this.t('diag.ipv6_yes') : this.t('diag.ipv6_no')}`)
                 .fontSize(12.5)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(C_TEXT_PRI)
@@ -1912,7 +1916,7 @@ struct Index {
                 SymbolGlyph($r('sys.symbol.doc_text'))
                   .fontSize(13)
                   .fontColor([toneFg(this.diagOk ? 'green' : 'amber')])
-                Text('诊断结论与建议')
+                Text(this.t('diag.advice_title'))
                   .fontSize(12)
                   .fontWeight(FontWeight.Medium)
                   .fontColor(toneFg(this.diagOk ? 'green' : 'amber'))
@@ -1947,7 +1951,7 @@ struct Index {
               .btnTinted(34)
               .padding({ left: 14, right: 14 })
               .onClick(() => {
-                SessionStore.getInstance().copyTextToLocalClipboard(this.diagAiPrompt, '已复制 AI 网络优化提示词');
+                SessionStore.getInstance().copyTextToLocalClipboard(this.diagAiPrompt, this.t('diag.copied_ai'));
               })
             }
             .width('100%')
@@ -2027,13 +2031,13 @@ struct Index {
       Column({ space: 14 }) {
         this.CardTitle({
           icon: $r('sys.symbol.wifi'),
-          title: '协调与中继服务器 (WAN / Self-Hosted)',
-          subtitle: '自建或公共协调 / 中继服务，用于跨网穿透与回退',
+          title: this.t('net.wan_card_title'),
+          subtitle: this.t('net.wan_card_sub'),
           tone: 'blue'
         })
 
         Column({ space: 6 }) {
-          Text('协调服务器地址 (Coord URL)').fieldLabel()
+          Text(this.t('net.coord_label')).fieldLabel()
           TextInput({ placeholder: 'https://openuu.1kb.ren', text: this.coordUrlEdit })
             .macField(38)
             .fontSize(13)
@@ -2044,7 +2048,7 @@ struct Index {
         .width('100%')
 
         Column({ space: 6 }) {
-          Text('中继服务器地址 (Relay URL)').fieldLabel()
+          Text(this.t('net.relay_label')).fieldLabel()
           TextInput({ placeholder: 'https://openuu-relay.1kb.ren', text: this.relayUrlEdit })
             .macField(38)
             .fontSize(13)
@@ -2055,7 +2059,7 @@ struct Index {
         .width('100%')
 
         Column({ space: 6 }) {
-          Text('中继令牌 (Relay Token)').fieldLabel()
+          Text(this.t('net.token_label')).fieldLabel()
           TextInput({ placeholder: 'openuu-public-relay-fair-use', text: this.relayTokenEdit })
             .macField(38)
             .fontSize(13)
@@ -2068,7 +2072,7 @@ struct Index {
         Divider().strokeWidth(0.8).color(C_BORDER)
 
         Row() {
-          Text('允许回退到公共中继服务器')
+          Text(this.t('net.fallback_toggle'))
             .fontSize(13)
             .fontColor(C_TEXT_PRI)
             .layoutWeight(1)
@@ -2080,10 +2084,10 @@ struct Index {
 
         Row() {
           Column({ space: 2 }) {
-            Text('允许跨子网私网直连探测（多 VLAN / 异地组网）')
+            Text(this.t('net.cross_subnet_title'))
               .fontSize(13)
               .fontColor(C_TEXT_PRI)
-            Text('开启后并发探测其他 RFC1918 私网地址（适用于多 VLAN 或旁路由 Site-to-Site VPN）')
+            Text(this.t('net.cross_subnet_sub'))
               .fontSize(11.5)
               .fontColor(C_TEXT_SEC)
           }
@@ -2097,10 +2101,10 @@ struct Index {
 
         Row({ space: 10 }) {
           Column({ space: 2 }) {
-            Text('仅局域网 / 内网模式（隔离所有外网请求）')
+            Text(this.t('net.lan_only_title'))
               .fontSize(13)
               .fontColor(C_TEXT_PRI)
-            Text('彻底关闭公网寻址与中继，仅允许局域网 mDNS 及内网/Tailscale 等私网 IP 直连')
+            Text(this.t('net.lan_only_sub'))
               .fontSize(11.5)
               .fontColor(C_TEXT_SEC)
           }
@@ -2114,7 +2118,7 @@ struct Index {
 
         Row() {
           Blank()
-          Button('保存并应用配置')
+          Button(this.t('net.save_btn'))
             .btnPrimary(34)
             .padding({ left: 18, right: 18 })
             .onClick(() => {
@@ -2129,7 +2133,7 @@ struct Index {
               cfg.allow_cross_subnet_lan = this.crossSubnetLanEdit;
               cfg.lan_only = this.lanOnlyEdit;
               const ok = store.updateWanConfig(cfg);
-              store.toast(ok ? 'WAN 网络配置已保存' : '配置保存失败');
+              store.toast(ok ? this.t('net.saved_ok') : this.t('net.saved_fail'));
             })
         }
         .width('100%')
@@ -2140,13 +2144,13 @@ struct Index {
       Column({ space: 12 }) {
         this.CardTitle({
           icon: $r('sys.symbol.checkmark_shield'),
-          title: `受信任设备白名单 (${this.trustedPeers.length})`,
+          title: this.t('net.trusted_title').replace('{n}', `${this.trustedPeers.length}`),
           subtitle: '',
           tone: 'green'
         })
 
         if (this.trustedPeers.length === 0) {
-          Text('首次输入密码连接成功后，远端设备会自动加入免密信任列表。')
+          Text(this.t('net.trusted_empty'))
             .fontSize(12.5)
             .fontColor(C_TEXT_SEC)
             .lineHeight(18)
@@ -2175,7 +2179,7 @@ struct Index {
                       .fontFamily('monospace')
                       .fontColor(C_TEXT_SEC)
                   }
-                  Button('撤销信任')
+                  Button(this.t('net.revoke_trust'))
                     .btnDanger(26)
                     .fontSize(11.5)
                     .borderRadius(7)
@@ -2205,7 +2209,7 @@ struct Index {
           Row() {
             this.CardTitle({
               icon: $r('sys.symbol.doc_plaintext'),
-              title: '运行与连接日志',
+              title: this.t('net.logs_card_title'),
               subtitle: '',
               tone: 'neutral'
             })
@@ -2217,7 +2221,7 @@ struct Index {
               SymbolGlyph($r('sys.symbol.doc_text_on_doc_text'))
                 .fontSize(13)
                 .fontColor([C_TEXT_PRI])
-              Text('复制全部日志')
+              Text(this.t('net.copy_all_logs'))
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(C_TEXT_PRI)
@@ -2225,7 +2229,7 @@ struct Index {
           }
           .btnSecondary(30)
           .onClick(() => {
-            SessionStore.getInstance().copyTextToLocalClipboard(this.logs.join('\n'), '已复制全部运行日志');
+            SessionStore.getInstance().copyTextToLocalClipboard(this.logs.join('\n'), this.t('net.copied_all_logs'));
           })
         }
         .width('100%')
@@ -2310,7 +2314,7 @@ struct Index {
       Column({ space: 4 }) {
         this.CardTitle({
           icon: $r('sys.symbol.video'),
-          title: '画面、音频与协同交互',
+          title: this.t('set.av_card_title'),
           subtitle: '',
           tone: 'violet'
         })
@@ -2454,7 +2458,7 @@ struct Index {
                 .backgroundColor('rgba(0, 0, 0, 0.05)')
                 .borderRadius(5)
             }
-            Text('跨端无感窗口流控')
+            Text(this.t('sidebar.tagline'))
               .fontSize(10.5)
               .fontColor(C_TEXT_SEC)
               .maxLines(1)
@@ -2464,7 +2468,7 @@ struct Index {
         .width('100%')
         .padding({ left: 6, right: 6, top: 8, bottom: 16 })
 
-        Text('工作区')
+        Text(this.t('sidebar.workspace'))
           .fontSize(10.5)
           .fontWeight(FontWeight.Medium)
           .fontColor(C_TEXT_MUTED)
@@ -2475,7 +2479,7 @@ struct Index {
         this.DesktopSidebarItem(1)
         this.DesktopSidebarItem(2)
 
-        Text('系统')
+        Text(this.t('sidebar.system'))
           .fontSize(10.5)
           .fontWeight(FontWeight.Medium)
           .fontColor(C_TEXT_MUTED)
@@ -2498,7 +2502,7 @@ struct Index {
               .height(7)
               .borderRadius(3.5)
               .backgroundColor(this.connected ? C_GREEN : C_ACCENT)
-            Text(this.connected ? '远控会话已连接' : '鸿蒙控制端就绪')
+            Text(this.connected ? this.t('sidebar.connected') : this.t('sidebar.ready'))
               .fontSize(12)
               .fontWeight(FontWeight.Medium)
               .fontColor(C_TEXT_PRI)
@@ -2512,7 +2516,7 @@ struct Index {
               .height(7)
               .borderRadius(3.5)
               .backgroundColor(this.activeWindows.length > 0 ? C_ACCENT : C_TEXT_MUTED)
-            Text(`当前打开 ${this.activeWindows.length} 个远端窗口`)
+            Text(this.t('sidebar.open_windows').replace('{n}', `${this.activeWindows.length}`))
               .fontSize(11)
               .fontColor(C_TEXT_SEC)
               .layoutWeight(1)
@@ -2525,7 +2529,7 @@ struct Index {
                 SymbolGlyph($r('sys.symbol.power'))
                   .fontSize(12)
                   .fontColor([C_RED_TEXT])
-                Text('断开当前连接')
+                Text(this.t('sidebar.disconnect'))
                   .fontSize(11.5)
                   .fontWeight(FontWeight.Medium)
                   .fontColor(C_RED_TEXT)
@@ -2577,7 +2581,7 @@ struct Index {
               mono: true
             })
           } else if (this.connecting) {
-            this.StatusPill({ label: '正在连接…', tone: 'blue', mono: false })
+            this.StatusPill({ label: this.t('status.connecting'), tone: 'blue', mono: false })
           }
         }
         .width('100%')
@@ -2650,7 +2654,7 @@ struct Index {
               SymbolGlyph($r('sys.symbol.doc_plaintext'))
                 .fontSize(11)
                 .fontColor([C_TEXT_SEC])
-              Text('复制诊断日志')
+              Text(this.t('sidebar.copy_diag_logs'))
                 .fontSize(10.5)
                 .fontColor(C_TEXT_SEC)
             }
@@ -2661,7 +2665,7 @@ struct Index {
           .borderRadius(6)
           .padding({ left: 8, right: 8 })
           .onClick(() => {
-            SessionStore.getInstance().copyTextToLocalClipboard(this.logs.join('\n'), '已复制诊断日志');
+            SessionStore.getInstance().copyTextToLocalClipboard(this.logs.join('\n'), this.t('sidebar.copied_diag_logs'));
           })
         }
         .width('100%')
@@ -2723,7 +2727,7 @@ struct Index {
         .align(Alignment.TopStart)
         .layoutWeight(1)
 
-        Button('独立窗口弹出')
+        Button(this.t('inline.popout'))
           .btnPrimary(28)
           .fontSize(11.5)
           .borderRadius(8)
@@ -2788,7 +2792,7 @@ struct Index {
               SymbolGlyph($r('sys.symbol.display'))
                 .fontSize(13)
                 .fontColor(['#FFFFFF'])
-              Text('返回远控画面')
+              Text(this.t('mobile.return_canvas'))
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
                 .fontColor('#FFFFFF')
@@ -2914,11 +2918,11 @@ struct Index {
   }
 
   private mobileDockLabel(kind: string): string {
-    if (kind === 'apps') return '应用';
+    if (kind === 'apps') return this.t('dock.apps');
     if (kind === 'touch') return this.touchModeLabel();
-    if (kind === 'keyboard') return '键盘';
-    if (kind === 'snug') return '自适应';
-    return '更多';
+    if (kind === 'keyboard') return this.t('dock.keyboard');
+    if (kind === 'snug') return this.t('dock.snug');
+    return this.t('dock.more');
   }
 
   private mobileDockActive(kind: string): boolean {
@@ -3039,12 +3043,12 @@ struct Index {
         Column({ space: 12 }) {
           this.SheetHandle()
           Row({ space: 8 }) {
-            Text('远端应用与窗口')
+            Text(this.t('apps.title'))
               .fontSize(16)
               .fontWeight(FontWeight.Bold)
               .fontColor(C_TEXT_PRI)
               .layoutWeight(1)
-            Button('远程桌面')
+            Button(this.t('apps.remote_desktop'))
               .btnPrimary(30)
               .fontSize(12)
               .backgroundColor(C_EMERALD_ACTION)
@@ -3091,7 +3095,7 @@ struct Index {
                       .maxLines(1)
                       .textOverflow({ overflow: TextOverflow.Ellipsis })
                       .layoutWeight(1)
-                    Button('打开')
+                    Button(this.t('apps.open'))
                       .btnTinted(28)
                       .fontSize(12)
                       .borderRadius(14)
@@ -3129,11 +3133,11 @@ struct Index {
           this.SheetHandle()
           Row() {
             Column({ space: 2 }) {
-              Text('移动端自适应视口')
+              Text(this.t('snug.sheet_title'))
                 .fontSize(16)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(C_TEXT_PRI)
-              Text('按手机屏幕重排远端窗口，文字更易读')
+              Text(this.t('snug.sheet_sub'))
                 .fontSize(11.5)
                 .fontColor(C_TEXT_SEC)
             }
@@ -3152,7 +3156,7 @@ struct Index {
 
           Column({ space: 4 }) {
             Row() {
-              Text('视口密度')
+              Text(this.t('snug.density_label'))
                 .fontSize(12.5)
                 .fontColor(C_TEXT_SEC)
                 .layoutWeight(1)
@@ -3181,7 +3185,7 @@ struct Index {
           .border({ width: 0.8, color: C_BORDER })
 
           Row({ space: 2 }) {
-            Text('A-  缩小字号')
+            Text(this.t('snug.zoom_out'))
               .layoutWeight(1)
               .height(32)
               .fontSize(12.5)
@@ -3193,7 +3197,7 @@ struct Index {
               .shadow(SHADOW_SEG)
               .onClick(() => { SessionStore.getInstance().adjustActiveWindowFontZoom(-1); })
 
-            Text('重置 0')
+            Text(this.t('snug.zoom_reset'))
               .height(32)
               .padding({ left: 14, right: 14 })
               .fontSize(12.5)
@@ -3201,7 +3205,7 @@ struct Index {
               .textAlign(TextAlign.Center)
               .onClick(() => { SessionStore.getInstance().adjustActiveWindowFontZoom(0); })
 
-            Text('A+  放大字号')
+            Text(this.t('snug.zoom_in'))
               .layoutWeight(1)
               .height(32)
               .fontSize(12.5)
@@ -3218,7 +3222,7 @@ struct Index {
           .backgroundColor(C_TRACK)
           .borderRadius(10)
 
-          Button('立即恢复远端原始窗口尺寸')
+          Button(this.t('snug.restore_btn'))
             .btnDanger(38)
             .width('100%')
             .onClick(() => {
@@ -3399,7 +3403,7 @@ struct Index {
             (this.communityFeed !== null && this.communityFeed.announcements &&
               this.communityFeed.announcements.entry_title && this.communityFeed.announcements.entry_title.length > 0)
               ? this.communityFeed.announcements.entry_title
-              : '公告'
+              : this.t('ann.entry')
           )
             .fontSize(10.5)
             .fontWeight(FontWeight.Medium)
@@ -3459,7 +3463,7 @@ struct Index {
               (this.communityFeed !== null && this.communityFeed.group_chat &&
                 this.communityFeed.group_chat.modal_title && this.communityFeed.group_chat.modal_title.length > 0)
                 ? this.communityFeed.group_chat.modal_title
-                : '加入 OpenUU 交流群'
+                : this.t('group.title')
             )
               .fontSize(16)
               .fontWeight(FontWeight.Bold)
@@ -3507,16 +3511,18 @@ struct Index {
         if (this.communityLoading && this.activeGroupTabs().length === 0) {
           Column({ space: 10 }) {
             LoadingProgress().width(28).height(28).color(C_ACCENT)
-            Text('正在加载群聊信息...').fontSize(12.5).fontColor(C_TEXT_SEC)
+            Text(this.t('group.loading')).fontSize(12.5).fontColor(C_TEXT_SEC)
           }
           .width('100%')
           .padding({ top: 36, bottom: 36 })
         } else if (this.activeGroupTabs().length === 0) {
           Column({ space: 8 }) {
-            Text(this.communityError.length > 0 ? `加载失败：${this.communityError}` : '暂无可用的群聊入口')
+            Text(this.communityError.length > 0
+              ? this.t('group.failed').replace('{err}', this.communityError)
+              : this.t('group.empty'))
               .fontSize(13)
               .fontColor(C_TEXT_SEC)
-            Button('重试')
+            Button(this.t('group.retry'))
               .height(32)
               .fontSize(12.5)
               .fontColor('#FFFFFF')
@@ -3586,7 +3592,7 @@ struct Index {
                 if (this.activeGroupTab()!.copy_value && this.activeGroupTab()!.copy_value.length > 0) {
                   Button(this.activeGroupTab()!.copy_label && this.activeGroupTab()!.copy_label.length > 0
                     ? this.activeGroupTab()!.copy_label
-                    : '复制群号')
+                    : this.t('group.copy_id'))
                     .height(34)
                     .fontSize(12.5)
                     .fontWeight(FontWeight.Medium)
@@ -3596,14 +3602,14 @@ struct Index {
                     .padding({ left: 16, right: 16 })
                     .onClick(() => {
                       const val = this.activeGroupTab()!.copy_value;
-                      SessionStore.getInstance().copyTextToLocalClipboard(val, `已复制：${val}`);
+                      SessionStore.getInstance().copyTextToLocalClipboard(val, this.t('group.copied_val').replace('{val}', val));
                     })
                 }
 
                 if (this.activeGroupTab()!.action_url && this.activeGroupTab()!.action_url.length > 0) {
                   Button(this.activeGroupTab()!.action_label && this.activeGroupTab()!.action_label.length > 0
                     ? this.activeGroupTab()!.action_label
-                    : '复制邀请链接')
+                    : this.t('group.copy_invite'))
                     .height(34)
                     .fontSize(12.5)
                     .fontWeight(FontWeight.Medium)
@@ -3614,7 +3620,7 @@ struct Index {
                     .padding({ left: 14, right: 14 })
                     .onClick(() => {
                       const url = this.activeGroupTab()!.action_url;
-                      SessionStore.getInstance().copyTextToLocalClipboard(url, '已复制链接，可在浏览器打开');
+                      SessionStore.getInstance().copyTextToLocalClipboard(url, this.t('ann.copied_link'));
                     })
                 }
               }
@@ -3657,11 +3663,11 @@ struct Index {
             .fontColor([C_ORANGE])
 
           Column({ space: 2 }) {
-            Text('官方公告')
+            Text(this.t('ann.title'))
               .fontSize(15.5)
               .fontWeight(FontWeight.Bold)
               .fontColor(C_TEXT_PRI)
-            Text('查看最新功能动态、版本说明与重要通知')
+            Text(this.t('ann.subtitle'))
               .fontSize(11.5)
               .fontColor(C_TEXT_SEC)
           }
@@ -3669,7 +3675,7 @@ struct Index {
           .layoutWeight(1)
 
           if (this.unreadAnnouncementCount > 0) {
-            Button('全部已读')
+            Button(this.t('ann.mark_all'))
               .height(28)
               .fontSize(11.5)
               .fontColor(C_TEXT_PRI)
@@ -3696,7 +3702,7 @@ struct Index {
             SessionStore.getInstance().refreshCommunityFeed(true);
           })
 
-          Button('关闭')
+          Button(this.t('ann.close'))
             .height(28)
             .fontSize(11.5)
             .fontColor(C_TEXT_PRI)
@@ -3716,14 +3722,16 @@ struct Index {
         if (this.communityLoading && this.activeAnnouncements().length === 0) {
           Column({ space: 10 }) {
             LoadingProgress().width(28).height(28).color(C_ACCENT)
-            Text('正在获取最新公告...').fontSize(12.5).fontColor(C_TEXT_SEC)
+            Text(this.t('ann.loading')).fontSize(12.5).fontColor(C_TEXT_SEC)
           }
           .justifyContent(FlexAlign.Center)
           .layoutWeight(1)
           .width('100%')
         } else if (this.activeAnnouncements().length === 0) {
           Column({ space: 8 }) {
-            Text(this.communityError.length > 0 ? `获取失败：${this.communityError}` : '暂无公告')
+            Text(this.communityError.length > 0
+              ? this.t('ann.failed').replace('{err}', this.communityError)
+              : this.t('ann.empty'))
               .fontSize(13)
               .fontColor(C_TEXT_SEC)
           }
@@ -3736,7 +3744,7 @@ struct Index {
             // Left: History List
             Column() {
               Row() {
-                Text('历史公告')
+                Text(this.t('ann.history'))
                   .fontSize(11)
                   .fontWeight(FontWeight.Medium)
                   .fontColor(C_TEXT_SEC)
@@ -3764,7 +3772,7 @@ struct Index {
                             .backgroundColor(C_RED)
                         }
                         if (idx === 0) {
-                          Text('最新')
+                          Text(this.t('ann.latest'))
                             .fontSize(9.5)
                             .fontWeight(FontWeight.Bold)
                             .fontColor(toneFg('amber'))
@@ -3772,7 +3780,7 @@ struct Index {
                             .backgroundColor(toneBg('amber'))
                             .borderRadius(6)
                         } else if (item.pinned) {
-                          Text('置顶')
+                          Text(this.t('ann.pinned'))
                             .fontSize(9.5)
                             .fontWeight(FontWeight.Medium)
                             .fontColor(toneFg('amber'))
@@ -3839,7 +3847,7 @@ struct Index {
                     Row({ space: 6 }) {
                       if (this.activeAnnouncements().length > 0 &&
                           this.activeAnnouncements()[0].id === this.selectedAnnouncement()!.id) {
-                        Text('最新')
+                        Text(this.t('ann.latest'))
                           .fontSize(10)
                           .fontWeight(FontWeight.Bold)
                           .fontColor(toneFg('amber'))
@@ -3892,7 +3900,7 @@ struct Index {
                       Button(
                         this.selectedAnnouncement()!.link_label && this.selectedAnnouncement()!.link_label.length > 0
                           ? this.selectedAnnouncement()!.link_label
-                          : '复制详情链接'
+                          : this.t('ann.copy_link')
                       )
                         .height(34)
                         .fontSize(12.5)
@@ -3903,7 +3911,7 @@ struct Index {
                         .padding({ left: 16, right: 16 })
                         .onClick(() => {
                           const url = this.selectedAnnouncement()!.link_url;
-                          SessionStore.getInstance().copyTextToLocalClipboard(url, '已复制链接，可在浏览器打开');
+                          SessionStore.getInstance().copyTextToLocalClipboard(url, this.t('ann.copied_link'));
                         })
                     }
                     .width('100%')

@@ -39,9 +39,9 @@ export function setEventCallback(cb: (kind: string, payload: string) => void): v
 }
 
 export function getCoreVersion(): string {
-  const raw = hasNative() ? RawNative.getCoreVersion() : '0.12.1';
+  const raw = hasNative() ? RawNative.getCoreVersion() : '0.13.0';
   const clean = raw.split('-')[0].trim();
-  return clean.length > 0 ? clean : '0.12.1';
+  return clean.length > 0 ? clean : '0.13.0';
 }
 
 export function getIdentityJson(): string {

@@ -256,10 +256,10 @@ export class GroupChatTabModel {
 
 export class GroupChatConfigModel {
   enabled: boolean = true;
-  entry_title: string = '加入群聊';
+  entry_title: string = '';
   entry_subtitle: string = '';
   entry_image_url: string = '';
-  modal_title: string = '加入 OpenUU 交流群';
+  modal_title: string = '';
   modal_subtitle: string = '';
   tabs: Array<GroupChatTabModel> = [];
 }
@@ -279,7 +279,7 @@ export class AnnouncementItemModel {
 
 export class AnnouncementsConfigModel {
   enabled: boolean = true;
-  entry_title: string = '公告';
+  entry_title: string = '';
   entry_image_url: string = '';
   items: Array<AnnouncementItemModel> = [];
 }

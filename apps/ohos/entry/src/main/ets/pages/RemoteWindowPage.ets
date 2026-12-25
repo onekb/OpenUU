@@ -71,7 +71,12 @@ struct RemoteWindowPage {
           const routeMode = store.linkTransport === 'tailscale_system' ? 'Tailscale' : store.linkMode;
           const link = routeMode.length > 0 ? `${routeMode} ${store.rttMs}ms` : store.statusText;
           const errPart = (st.err && st.err.length > 0) ? ` · ${st.err}` : '';
-          this.diagLine = `收包 ${rx} · 解码 ${df} · Surface:${st.surface ? 'OK' : 'NO'} · ${link}${errPart}`;
+          this.diagLine = tr(this.prefLang, 'rwin.diag')
+            .replace('{rx}', `${rx}`)
+            .replace('{df}', `${df}`)
+            .replace('{surf}', st.surface ? 'OK' : 'NO')
+            .replace('{link}', link)
+            .replace('{err}', errPart);
         } catch (_) {
           // Ignore
         }
@@ -202,7 +207,7 @@ struct RemoteWindowPage {
       SymbolGlyph($r('sys.symbol.doc_plaintext_fill'))
         .fontSize(15)
         .fontColor(['#60A5FA'])
-      Text(this.pendingDragOutName.length > 0 ? this.pendingDragOutName : '远端文件')
+      Text(this.pendingDragOutName.length > 0 ? this.pendingDragOutName : tr(this.prefLang, 'rwin.remote_file'))
         .fontSize(12)
         .fontWeight(FontWeight.Medium)
         .fontColor('#FFFFFF')
@@ -297,7 +302,7 @@ struct RemoteWindowPage {
       Row({ space: 4 }) {
         // Left: Close Remote Window (hidden on Full Desktop, matches macOS)
         if (!this.isFullDesktop()) {
-          Button('关闭远端', { type: ButtonType.Capsule })
+          Button(tr(this.prefLang, 'rwin.close_remote'), { type: ButtonType.Capsule })
             .height(22)
             .fontSize(11)
             .fontWeight(FontWeight.Medium)
@@ -384,6 +389,19 @@ struct RemoteWindowPage {
           })
         }
 
+        // Security Component PasteButton: guarantees HarmonyOS clipboard read permission for Local -> Remote sync
+        PasteButton({ icon: PasteIconStyle.LINES, buttonType: ButtonType.Capsule })
+          .height(22)
+          .iconSize(12)
+          .iconColor('rgba(255, 255, 255, 0.88)')
+          .backgroundColor('rgba(255, 255, 255, 0.10)')
+          .padding({ left: 7, right: 7 })
+          .onClick((_ev: ClickEvent, res: PasteButtonOnClickResult) => {
+            if (res === PasteButtonOnClickResult.SUCCESS) {
+              SessionStore.getInstance().pushLocalClipboardToRemote(false);
+            }
+          })
+
         Button({ type: ButtonType.Circle }) {
           if (this.audioEnabled) {
             SymbolGlyph($r('sys.symbol.speaker_wave_2_fill'))
@@ -404,7 +422,7 @@ struct RemoteWindowPage {
 
         this.HudSeparator()
 
-        Button(this.isFullDesktop() ? '退出' : '关闭', { type: ButtonType.Capsule })
+        Button(this.isFullDesktop() ? tr(this.prefLang, 'rwin.exit') : tr(this.prefLang, 'rwin.close'), { type: ButtonType.Capsule })
           .height(22)
           .fontSize(11)
           .fontWeight(FontWeight.Medium)
@@ -444,7 +462,7 @@ struct RemoteWindowPage {
       if (this.decodedFrames === 0) {
         Column({ space: 8 }) {
           LoadingProgress().width(28).height(28).color('#60A5FA')
-          Text(`正在连接「${this.displayTitle}」画面...`)
+          Text(tr(this.prefLang, 'rwin.connecting').replace('{title}', this.displayTitle))
             .fontSize(12.5)
             .fontColor('#A1A1AA')
           if (this.diagLine.length > 0) {
@@ -501,7 +519,7 @@ struct RemoteWindowPage {
           .backgroundColor('rgba(96, 165, 250, 0.16)')
 
           Column({ space: 1 }) {
-            Text('已从远端拖出文件')
+            Text(tr(this.prefLang, 'rwin.dragged_out'))
               .fontSize(10.5)
               .fontColor('#A1A1AA')
             Text(this.pendingDragOutName)
@@ -514,7 +532,7 @@ struct RemoteWindowPage {
           }
           .alignItems(HorizontalAlign.Start)
 
-          Button('保存到桌面', { type: ButtonType.Capsule })
+          Button(tr(this.prefLang, 'rwin.save_desktop'), { type: ButtonType.Capsule })
             .height(28)
             .fontSize(11.5)
             .fontWeight(FontWeight.Medium)

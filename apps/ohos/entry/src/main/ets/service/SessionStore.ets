@@ -11,7 +11,7 @@ import {
   normalizeTargetForConnect,
   sanitizePinInput
 } from '../common/DeviceCodeFormatter';
-import { formatLinkModeLabel, resolveEffectiveLang, translateCoreStatus } from '../common/I18n';
+import { formatLinkModeLabel, resolveEffectiveLang, tr, translateCoreStatus } from '../common/I18n';
 import * as OpenUUNative from './NativeBridge';
 
 import {
@@ -186,7 +186,7 @@ export class SessionStore {
   densityPixels: number = 3.0;
 
   // Core runtime & preferences
-  coreVersion: string = '0.12.1';
+  coreVersion: string = '0.13.0';
   prefs: AppPreferences = new AppPreferences();
   identity: IdentitySnapshot = new IdentitySnapshot();
   discoveredPeers: Array<DiscoveredPeer> = [];
@@ -197,7 +197,7 @@ export class SessionStore {
   connected: boolean = false;
   activeTarget: string = '';
   activePin: string = '';
-  statusText: string = '就绪';
+  statusText: string = '';
   linkMode: string = '';
   linkTransport: string = '';
   rttMs: number = 0;
@@ -253,6 +253,7 @@ export class SessionStore {
 
     this.ensureBundledCaCert(ctx);
     this.loadPreferences();
+    this.statusText = tr(this.prefs.language, 'status.ready');
     this.loadSavedDevices();
     this.loadCommunityCache();
 
@@ -340,7 +341,7 @@ export class SessionStore {
     if (this.linkTransport === 'tailscale_system') {
       return 'Tailscale';
     }
-    return formatLinkModeLabel(this.linkMode.length > 0 ? this.linkMode : 'quic', this.linkTransport);
+    return formatLinkModeLabel(this.linkMode.length > 0 ? this.linkMode : 'quic', this.linkTransport, this.prefs.language);
   }
 
   setTailscaleMode(mode: number): void {
@@ -517,7 +518,7 @@ export class SessionStore {
           }
           this.appendLog(`Community feed refreshed (tabs=${parsed.group_chat.tabs.length}, announcements=${parsed.announcements.items.length})`);
         } catch (_) {
-          this.communityError = '社区数据解析失败';
+          this.communityError = tr(this.prefs.language, 'ann.parse_err');
         }
       } else {
         this.communityError = `HTTP ${resp.responseCode}`;
@@ -526,7 +527,7 @@ export class SessionStore {
       this.bumpRevision();
     }).catch((err: Error) => {
       this.communityLoading = false;
-      this.communityError = err.message ?? '网络请求失败';
+      this.communityError = err.message ?? tr(this.prefs.language, 'ann.net_err');
       req.destroy();
       this.bumpRevision();
     });
@@ -845,14 +846,14 @@ export class SessionStore {
       }
     }
     if (isDeviceCodeLike(cleanTarget) && !isNineDigitDeviceCode(cleanTarget) && !this.isTrustedTarget(cleanTarget)) {
-      this.statusText = '请输入完整的 9 位设备码';
-      this.toast('请输入完整的 9 位设备码');
+      this.statusText = tr(this.prefs.language, 'status.enter_9digit');
+      this.toast(this.statusText);
       this.bumpRevision();
       return;
     }
     if (isNineDigitDeviceCode(cleanTarget) && cleanPin.length === 0 && !this.isTrustedTarget(cleanTarget)) {
-      this.statusText = '请输入访问密码 / PIN';
-      this.toast('请输入访问密码 / PIN');
+      this.statusText = tr(this.prefs.language, 'status.enter_pin');
+      this.toast(this.statusText);
       this.bumpRevision();
       return;
     }
@@ -870,7 +871,7 @@ export class SessionStore {
     this.linkTransport = '';
     this.activeTarget = cleanTarget;
     this.activePin = cleanPin;
-    this.statusText = `正在连接 ${cleanTarget}...`;
+    this.statusText = tr(this.prefs.language, 'status.connecting_target').replace('{target}', cleanTarget);
     this.appendLog(`Smart connect -> ${cleanTarget}`);
     hilog.info(HILOG_DOMAIN, HILOG_TAG, 'connectToTarget -> %{public}s', cleanTarget);
     this.bumpRevision();
@@ -879,7 +880,7 @@ export class SessionStore {
     if (rc !== 0) {
       this.connecting = false;
       this.connected = false;
-      this.statusText = `连接失败 (错误码 ${rc})`;
+      this.statusText = tr(this.prefs.language, 'status.connect_failed_code').replace('{code}', `${rc}`);
       hilog.error(HILOG_DOMAIN, HILOG_TAG, 'connectSmart immediate failure rc=%{public}d', rc);
       this.toast(this.statusText);
       this.bumpRevision();
@@ -891,13 +892,15 @@ export class SessionStore {
       return;
     }
     if (this.reconnectAttempts >= 5) {
-      this.statusText = '连接已断开，请手动重连';
+      this.statusText = tr(this.prefs.language, 'status.disconnect_manual');
       this.bumpRevision();
       return;
     }
     this.reconnectAttempts += 1;
     const delayMs = this.reconnectAttempts === 1 ? 1500 : (this.reconnectAttempts === 2 ? 3000 : 5000);
-    this.statusText = `连接波动，${(delayMs / 1000).toFixed(1)} 秒后自动重连 (${this.reconnectAttempts}/5)...`;
+    this.statusText = tr(this.prefs.language, 'status.reconnecting')
+      .replace('{sec}', (delayMs / 1000).toFixed(1))
+      .replace('{attempt}', `${this.reconnectAttempts}`);
     this.appendLog(`Scheduling auto-reconnect #${this.reconnectAttempts} in ${delayMs}ms -> ${this.activeTarget}`);
     this.bumpRevision();
     if (this.reconnectTimerId !== -1) {
@@ -931,7 +934,7 @@ export class SessionStore {
     this.linkMode = '';
     this.linkTransport = '';
     this.rttMs = 0;
-    this.statusText = '已断开连接';
+    this.statusText = tr(this.prefs.language, 'status.disconnected');
     this.appendLog('Disconnected remote session');
     this.bumpRevision();
   }
@@ -1031,7 +1034,14 @@ export class SessionStore {
   }
 
   openFullDesktop(spawnOsWindowOnPc: boolean): void {
-    this.openRemoteWindow(FULL_DESKTOP_BUNDLE_ID, FULL_DESKTOP_WINDOW_ID, '远程桌面', 1440, 900, spawnOsWindowOnPc);
+    this.openRemoteWindow(
+      FULL_DESKTOP_BUNDLE_ID,
+      FULL_DESKTOP_WINDOW_ID,
+      tr(this.prefs.language, 'apps.remote_desktop'),
+      1440,
+      900,
+      spawnOsWindowOnPc
+    );
   }
 
   openRemoteAppPrimary(app: RemoteAppSummary, spawnOsWindowOnPc: boolean): void {
@@ -1173,11 +1183,11 @@ export class SessionStore {
           fileIo.closeSync(dstFile);
           this.pendingDragOutPath = '';
           this.pendingDragOutName = '';
-          this.toast(`已保存 ${filename}`);
+          this.toast(tr(this.prefs.language, 'rwin.saved_file').replace('{name}', filename));
           this.bumpRevision();
         } catch (err) {
           this.appendLog(`Save drag-out file failed: ${JSON.stringify(err)}`);
-          this.toast('保存文件失败');
+          this.toast(tr(this.prefs.language, 'rwin.save_failed'));
         }
       }).catch((err: Error) => {
         this.appendLog(`Save picker canceled/failed: ${err.message}`);
@@ -1580,10 +1590,10 @@ export class SessionStore {
       disconnectGraceSecs: 0,
       forceRestoreAll: true
     });
-    this.toast('Restored all remote windows');
+    this.toast(tr(this.prefs.language, 'snug.restored_toast'));
   }
 
-  pushLocalClipboardToRemote(): void {
+  pushLocalClipboardToRemote(silent: boolean = false): void {
     if (!this.connected) {
       return;
     }
@@ -1593,9 +1603,14 @@ export class SessionStore {
         const text = data.getPrimaryText();
         if (text && text.length > 0) {
           const hash = fnv1aHex(text);
+          if (silent && hash === this.lastClipboardHash) {
+            return;
+          }
           this.lastClipboardHash = hash;
           OpenUUNative.sendClipboardText(hash, text);
-          this.toast('Clipboard synced to remote');
+          if (!silent) {
+            this.toast(tr(this.prefs.language, 'rwin.clip_synced'));
+          }
         }
       }).catch(() => {
         // Ignore clipboard permission prompt cancellation
@@ -1676,17 +1691,21 @@ export class SessionStore {
 
       const rc = OpenUUNative.sendFileBlob(windowId, dropX, dropY, blobId, filename, stagedPath);
       this.appendLog(`Sending file '${filename}' -> window #${windowId} (rc=${rc})`);
-      this.toast(`正在发送 ${filename}...`);
+      if (rc === 0) {
+        this.toast(tr(this.prefs.language, 'rwin.sent_file_path').replace('{name}', filename));
+      } else {
+        this.toast(tr(this.prefs.language, 'rwin.send_file_failed'));
+      }
     } catch (e) {
       this.appendLog(`File send failed: ${JSON.stringify(e)}`);
-      this.toast('File transfer failed');
+      this.toast(tr(this.prefs.language, 'rwin.send_file_failed'));
     }
   }
 
   runTargetDiagnosis(target: string, pin: string): void {
     const clean = normalizeTargetForConnect(target);
     if (clean.length === 0) {
-      this.toast('请先输入 9 位设备码、IP:端口 或 openuu:// 连接串');
+      this.toast(tr(this.prefs.language, 'diag.input_required'));
       return;
     }
     let cleanPin = sanitizePinInput(pin);
@@ -1697,13 +1716,13 @@ export class SessionStore {
       }
     }
     if (isNineDigitDeviceCode(clean) && cleanPin.length === 0 && !this.isTrustedTarget(clean)) {
-      this.toast('请输入访问密码 / PIN');
+      this.toast(tr(this.prefs.language, 'status.enter_pin'));
       return;
     }
     this.diag = new LinkDiagSummary();
     this.diag.running = true;
     this.diag.target = clean;
-    this.diag.progressStep = '正在探测目标设备（5 层链路竞速）...';
+    this.diag.progressStep = tr(this.prefs.language, 'diag.probing_target');
     this.appendLog(`Link diagnosis started -> ${clean}`);
     this.bumpRevision();
     const rc = OpenUUNative.diagnoseTarget(clean, 39481, cleanPin);
@@ -1711,7 +1730,7 @@ export class SessionStore {
       this.diag.running = false;
       this.diag.ok = false;
       this.diag.rawJson = `{"ok":false,"error":"diagnoseTarget rc=${rc}"}`;
-      this.diag.headline = `启动链路检测失败 (code ${rc})`;
+      this.diag.headline = tr(this.prefs.language, 'diag.start_failed').replace('{code}', `${rc}`);
       this.bumpRevision();
     }
   }
@@ -1723,7 +1742,7 @@ export class SessionStore {
     this.diag = new LinkDiagSummary();
     this.diag.running = true;
     this.diag.target = this.activeTarget;
-    this.diag.progressStep = 'Probing active session path...';
+    this.diag.progressStep = tr(this.prefs.language, 'diag.probing_active');
     this.bumpRevision();
     OpenUUNative.diagnoseActiveSession();
   }
@@ -1731,7 +1750,7 @@ export class SessionStore {
   cancelDiagnosis(): void {
     OpenUUNative.cancelDiagnosis();
     this.diag.running = false;
-    this.diag.progressStep = 'Canceled';
+    this.diag.progressStep = tr(this.prefs.language, 'diag.canceled');
     this.bumpRevision();
   }
 
@@ -1832,7 +1851,7 @@ export class SessionStore {
           this.cancelAppListRetryTimers();
           this.connecting = false;
           this.connected = false;
-          this.statusText = `连接失败 (错误码 ${rc})`;
+          this.statusText = tr(this.prefs.language, 'status.connect_failed_code').replace('{code}', `${rc}`);
           hilog.warn(HILOG_DOMAIN, HILOG_TAG, 'connect_result error rc=%{public}d', rc);
           if (!this.userInitiatedDisconnect && this.reconnectAttempts > 0) {
             this.scheduleAutoReconnect();
@@ -1958,21 +1977,28 @@ export class SessionStore {
         }
 
         if (!this.diag.ok) {
-          this.diag.headline = (d.error && d.error.length > 0) ? `检测未连通：${d.error}` : '检测失败，目标设备未响应';
-          this.diag.advice = '请确认目标设备已开启 OpenUU 被控模式，并检查设备码/密码或网络防火墙。';
+          this.diag.headline = (d.error && d.error.length > 0)
+            ? tr(this.prefs.language, 'diag.fail_err').replace('{err}', d.error)
+            : tr(this.prefs.language, 'diag.fail_no_resp');
+          this.diag.advice = tr(this.prefs.language, 'diag.fail_advice');
         } else {
           const mbps = (d.downlink_mbps ?? 0).toFixed(1);
           const hostLabel = (d.host_name && d.host_name.length > 0) ? `${d.host_name} (${d.host_os ?? ''})` : this.diag.target;
-          this.diag.headline = `已连通 ${hostLabel} · 路径：${formatLinkModeLabel(this.diag.bestLayer)} · 带宽 ${mbps} Mbps`;
+          this.diag.headline = tr(this.prefs.language, 'diag.ok_headline')
+            .replace('{host}', hostLabel)
+            .replace('{path}', formatLinkModeLabel(this.diag.bestLayer, '', this.prefs.language))
+            .replace('{mbps}', mbps);
           const isRelay = this.diag.bestLayer.toLowerCase().indexOf('relay') >= 0;
           if (isRelay) {
-            this.diag.advice = '当前走了中继转发，建议开启路由器 IPv6 / UPnP，或在代理软件中将 OpenUU UDP 端口设为 DIRECT 直连。';
+            this.diag.advice = tr(this.prefs.language, 'diag.relay_advice');
           } else {
-            this.diag.advice = '当前已建立直连通道，延迟与抖动表现良好，适合 60 FPS 窗口独立远控。';
+            this.diag.advice = tr(this.prefs.language, 'diag.direct_advice');
           }
         }
-        this.diag.aiPrompt =
-          `请帮我优化 OpenUU 的 UDP/QUIC P2P 直连（当前路径=${this.diag.bestLayer}，本机NAT=${this.diag.localNat}，对端NAT=${this.diag.remoteNat}，本机IPv6=${this.diag.localIpv6}，对端IPv6=${this.diag.remoteIpv6}，RTT=${this.diag.rttMs}ms）。请提供路由器开启 IPv6/UPnP 步骤，以及 Clash/Mihomo/Surge/Sing-box 添加 DIRECT 直连与 Fake-IP 绕过规则的配置。`;
+        const effLang = resolveEffectiveLang(this.prefs.language);
+        this.diag.aiPrompt = effLang.indexOf('zh') === 0
+          ? `请帮我优化 OpenUU 的 UDP/QUIC P2P 直连（当前路径=${this.diag.bestLayer}，本机NAT=${this.diag.localNat}，对端NAT=${this.diag.remoteNat}，本机IPv6=${this.diag.localIpv6}，对端IPv6=${this.diag.remoteIpv6}，RTT=${this.diag.rttMs}ms）。请提供路由器开启 IPv6/UPnP 步骤，以及 Clash/Mihomo/Surge/Sing-box 添加 DIRECT 直连与 Fake-IP 绕过规则的配置。`
+          : `Help me optimize OpenUU UDP/QUIC P2P direct connectivity (path=${this.diag.bestLayer}, localNAT=${this.diag.localNat}, remoteNAT=${this.diag.remoteNat}, localIPv6=${this.diag.localIpv6}, remoteIPv6=${this.diag.remoteIpv6}, RTT=${this.diag.rttMs}ms). Provide steps to enable IPv6/UPnP on my router and DIRECT/Fake-IP bypass rules for Clash/Mihomo/Surge/Sing-box.`;
       } catch (_) {
         this.diag.headline = payload;
       }

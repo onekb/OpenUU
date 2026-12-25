@@ -1,6 +1,8 @@
 import { unifiedDataChannel, uniformTypeDescriptor } from '@kit.ArkData';
 import * as OpenUUNative from '../service/NativeBridge';
 
+import { tr } from '../common/I18n';
+import { computeImeTextDiff, IME_SENTINEL } from '../common/ImeDiff';
 import {
   buildWireModifiers,
   CG_KEY_A,
@@ -64,8 +66,11 @@ export struct RemoteSurfaceCanvas {
   @State private cursorY: number = 400;
   @State private dragHoldActive: boolean = false;
   @State private imeText: string = '';
-  @State private hiddenImeSink: string = '\u200B';
+  @State private hiddenImeSink: string = IME_SENTINEL;
+  private lastImeSinkValue: string = IME_SENTINEL;
   private suppressSinkChange: boolean = false;
+  private imeResetTimerId: number = -1;
+  private lastEnterSentMs: number = 0;
   @State private stickyCmd: boolean = false;
   @State private stickyAlt: boolean = false;
   @State private stickyShift: boolean = false;
@@ -125,6 +130,10 @@ export struct RemoteSurfaceCanvas {
     if (this.momentumTimerId !== -1) {
       clearInterval(this.momentumTimerId);
       this.momentumTimerId = -1;
+    }
+    if (this.imeResetTimerId !== -1) {
+      clearTimeout(this.imeResetTimerId);
+      this.imeResetTimerId = -1;
     }
     this.clearWatchdogTimers();
     this.momentumActive = false;
@@ -334,6 +343,9 @@ export struct RemoteSurfaceCanvas {
   }
 
   private handleHiddenImePreKey(event: KeyEvent): boolean {
+    if (event.type !== KeyType.Down && event.type !== KeyType.Up) {
+      return false;
+    }
     const isDown = event.type === KeyType.Down;
     const cg = ohosKeyCodeToCg(event.keyCode);
     if (cg < 0) {
@@ -344,6 +356,13 @@ export struct RemoteSurfaceCanvas {
 
     // Intercept shortcuts (Cmd/Ctrl/Alt+key) and control/navigation keys directly via sendKeyEvent
     if (hasShortcutMod || this.isControlOrNavigationKey(cg)) {
+      event.stopPropagation();
+      if (isDown && cg === CG_KEY_RETURN) {
+        this.lastEnterSentMs = Date.now();
+      }
+      if (isDown && hasShortcutMod && cg === CG_KEY_V) {
+        SessionStore.getInstance().pushLocalClipboardToRemote(true);
+      }
       OpenUUNative.sendKeyEvent(this.windowId, cg, isDown, false, mods);
       if (!isDown) {
         this.clearStickyModifiers();
@@ -354,32 +373,55 @@ export struct RemoteSurfaceCanvas {
     return false;
   }
 
+  private scheduleHiddenImeReset(delayMs: number): void {
+    if (this.imeResetTimerId !== -1) {
+      clearTimeout(this.imeResetTimerId);
+      this.imeResetTimerId = -1;
+    }
+    this.imeResetTimerId = setTimeout(() => {
+      this.imeResetTimerId = -1;
+      if (this.hiddenImeSink !== IME_SENTINEL) {
+        this.suppressSinkChange = true;
+        this.lastImeSinkValue = IME_SENTINEL;
+        this.hiddenImeSink = IME_SENTINEL;
+        setTimeout(() => {
+          this.suppressSinkChange = false;
+        }, 40);
+      }
+    }, delayMs);
+  }
+
   private handleHiddenImeTextChange(val: string): void {
-    if (this.suppressSinkChange && val === '\u200B') {
+    if (this.suppressSinkChange && val === IME_SENTINEL) {
       this.suppressSinkChange = false;
+      this.lastImeSinkValue = IME_SENTINEL;
       return;
     }
     this.suppressSinkChange = false;
-    // Sentinel '\u200B' was deleted -> Backspace
-    if (val.length === 0) {
+
+    const diff = computeImeTextDiff(this.lastImeSinkValue, val);
+    this.lastImeSinkValue = val;
+    // Always sync @State hiddenImeSink to `val` so the subsequent reset back to IME_SENTINEL
+    // is a real state transition in ArkUI (rather than a no-op `'\u200B' === '\u200B'`).
+    this.hiddenImeSink = val;
+
+    for (let i = 0; i < diff.backspaces; i++) {
       OpenUUNative.sendKeyEvent(this.windowId, CG_KEY_BACKSPACE, true, false, 0);
       OpenUUNative.sendKeyEvent(this.windowId, CG_KEY_BACKSPACE, false, false, 0);
-    } else {
-      const committed = val.split('\u200B').join('');
-      if (committed.length > 0) {
-        OpenUUNative.sendTextCommit(this.windowId, committed);
-      }
     }
-    if (val !== '\u200B') {
-      this.suppressSinkChange = true;
-      this.hiddenImeSink = '\u200B';
-      setTimeout(() => {
-        this.suppressSinkChange = false;
-      }, 0);
+    if (diff.inserted.length > 0) {
+      OpenUUNative.sendTextCommit(this.windowId, diff.inserted);
+    }
+
+    if (val !== IME_SENTINEL) {
+      this.scheduleHiddenImeReset(val.length === 0 ? 10 : 80);
     }
   }
 
   private handleDesktopKeyEvent(event: KeyEvent): boolean {
+    if (event.type !== KeyType.Down && event.type !== KeyType.Up) {
+      return false;
+    }
     const isDown = event.type === KeyType.Down;
     const cg = ohosKeyCodeToCg(event.keyCode);
     if (cg < 0) {
@@ -397,6 +439,9 @@ export struct RemoteSurfaceCanvas {
       return false;
     }
     const mods = this.extractKeyModifiers(event);
+    if (isDown && ((mods & (WIRE_MOD_CMD | WIRE_MOD_CTRL)) !== 0) && cg === CG_KEY_V) {
+      SessionStore.getInstance().pushLocalClipboardToRemote(true);
+    }
     OpenUUNative.sendKeyEvent(this.windowId, cg, isDown, false, mods);
     if (!isDown) {
       this.clearStickyModifiers();
@@ -907,11 +952,17 @@ export struct RemoteSurfaceCanvas {
         .onKeyPreIme((event: KeyEvent) => {
           return this.handleHiddenImePreKey(event);
         })
+        .onKeyEvent((event: KeyEvent) => {
+          event.stopPropagation();
+        })
         .onChange((val: string) => {
           this.handleHiddenImeTextChange(val);
         })
         .onSubmit(() => {
-          this.tapQuickKey(CG_KEY_RETURN, 0);
+          if (Date.now() - this.lastEnterSentMs >= 80) {
+            this.lastEnterSentMs = Date.now();
+            this.tapQuickKey(CG_KEY_RETURN, 0);
+          }
           // Re-focus so system soft keyboard stays up after pressing Enter
           setTimeout(() => {
             try {
@@ -939,7 +990,7 @@ export struct RemoteSurfaceCanvas {
           })
           this.SoftKeyChip('Esc', false, () => { this.tapQuickKey(CG_KEY_ESCAPE, 0); })
           this.SoftKeyChip('Tab', false, () => { this.tapQuickKey(CG_KEY_TAB, 0); })
-          this.SoftKeyChip('⏎ 回车', false, () => { this.tapQuickKey(CG_KEY_RETURN, 0); })
+          this.SoftKeyChip(tr(SessionStore.getInstance().prefs.language, 'kbd.enter'), false, () => { this.tapQuickKey(CG_KEY_RETURN, 0); })
           this.SoftKeyChip('⌫', false, () => { this.tapQuickKey(CG_KEY_BACKSPACE, 0); })
           this.SoftKeyChip('Del', false, () => { this.tapQuickKey(117, 0); })
           this.SoftKeyChip('←', false, () => { this.tapQuickKey(CG_KEY_LEFT, 0); })
@@ -1002,7 +1053,7 @@ export struct RemoteSurfaceCanvas {
               this.tapQuickKey(CG_KEY_SPACE, m);
             })
             if (this.zoomScale > 1.02) {
-              this.SoftKeyChip(`${this.zoomScale.toFixed(1)}× 重置缩放`, true, () => {
+              this.SoftKeyChip(`${this.zoomScale.toFixed(1)}× ${tr(SessionStore.getInstance().prefs.language, 'kbd.reset_zoom')}`, true, () => {
                 this.zoomScale = 1.0;
                 this.panX = 0;
                 this.panY = 0;
@@ -1059,11 +1110,11 @@ export struct RemoteSurfaceCanvas {
             // Visual drop-zone overlay when dragging local files over the remote window
             if (this.isDropTargeted) {
               Column({ space: 8 }) {
-                Text('松开即可发送文件到远端窗口')
+                Text(tr(SessionStore.getInstance().prefs.language, 'drop.release_title'))
                   .fontSize(15)
                   .fontWeight(FontWeight.Medium)
                   .fontColor('#FFFFFF')
-                Text('支持从文件管理器直接拖拽图片、文档与任意文件')
+                Text(tr(SessionStore.getInstance().prefs.language, 'drop.release_sub'))
                   .fontSize(12)
                   .fontColor('#DBEAFE')
               }
@@ -1103,12 +1154,18 @@ export struct RemoteSurfaceCanvas {
             .onKeyPreIme((event: KeyEvent) => {
               return this.handleHiddenImePreKey(event);
             })
+            .onKeyEvent((event: KeyEvent) => {
+              event.stopPropagation();
+            })
             .onChange((val: string) => {
               this.handleHiddenImeTextChange(val);
             })
             .onSubmit(() => {
-              OpenUUNative.sendKeyEvent(this.windowId, CG_KEY_RETURN, true, false, 0);
-              OpenUUNative.sendKeyEvent(this.windowId, CG_KEY_RETURN, false, false, 0);
+              if (Date.now() - this.lastEnterSentMs >= 80) {
+                this.lastEnterSentMs = Date.now();
+                OpenUUNative.sendKeyEvent(this.windowId, CG_KEY_RETURN, true, false, 0);
+                OpenUUNative.sendKeyEvent(this.windowId, CG_KEY_RETURN, false, false, 0);
+              }
             })
         }
 
